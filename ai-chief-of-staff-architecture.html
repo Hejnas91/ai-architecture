@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Chief of Staff — Architektura systému | Dušan Šenkypl</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fafaf8;--bg2:#f3f2ee;--bg3:#eae9e4;
+  --text:#1a1a18;--text2:#5a5a56;--text3:#8a8a84;
+  --border:#d8d7d2;--border2:#c4c3bc;
+  --purple:#6c5ce7;--purple-light:#eeedfe;--purple-mid:#afa9ec;--purple-dark:#3c3489;
+  --teal:#1d9e75;--teal-light:#e1f5ee;--teal-mid:#5dcaa5;--teal-dark:#085041;
+  --coral:#d85a30;--coral-light:#faece7;--coral-mid:#f0997b;--coral-dark:#712b13;
+  --blue:#378add;--blue-light:#e6f1fb;--blue-mid:#85b7eb;--blue-dark:#0c447c;
+  --amber:#ba7517;--amber-light:#faeeda;--amber-mid:#fac775;--amber-dark:#633806;
+  --gray-mid:#b4b2a9;--gray-dark:#444441;
+  --radius:10px;--radius-lg:14px;
+  --shadow:0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06);
+  --shadow-lg:0 4px 16px rgba(0,0,0,0.08), 0 12px 40px rgba(0,0,0,0.1);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#18181a;--bg2:#222224;--bg3:#2c2c2e;
+    --text:#e8e6df;--text2:#a8a6a0;--text3:#78766f;
+    --border:#3a3a3c;--border2:#4a4a4c;
+    --purple:#afa9ec;--purple-light:#26215c;--purple-mid:#7f77dd;--purple-dark:#cecbf6;
+    --teal:#5dcaa5;--teal-light:#04342c;--teal-mid:#1d9e75;--teal-dark:#9fe1cb;
+    --coral:#f0997b;--coral-light:#4a1b0c;--coral-mid:#d85a30;--coral-dark:#f5c4b3;
+    --blue:#85b7eb;--blue-light:#042c53;--blue-mid:#378add;--blue-dark:#b5d4f4;
+    --amber:#fac775;--amber-light:#412402;--amber-mid:#ef9f27;--amber-dark:#faeeda;
+    --gray-mid:#888780;--gray-dark:#d3d1c7;
+    --shadow:0 1px 3px rgba(0,0,0,0.2), 0 4px 12px rgba(0,0,0,0.25);
+    --shadow-lg:0 4px 16px rgba(0,0,0,0.3), 0 12px 40px rgba(0,0,0,0.35);
+  }
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{
+  font-family:'DM Sans',system-ui,sans-serif;
+  background:var(--bg);color:var(--text);
+  line-height:1.6;min-height:100vh;
+  padding:2rem 1rem 4rem;
+}
+.container{max-width:820px;margin:0 auto}
+
+/* Header */
+.header{text-align:center;margin-bottom:2.5rem}
+.header h1{font-size:1.6rem;font-weight:700;letter-spacing:-0.02em;margin-bottom:0.3rem}
+.header .subtitle{font-size:0.9rem;color:var(--text2)}
+.header .meta{font-size:0.78rem;color:var(--text3);margin-top:0.5rem;display:flex;justify-content:center;gap:1.2rem;flex-wrap:wrap}
+.header .meta span{display:flex;align-items:center;gap:4px}
+
+/* Layer */
+.layer{
+  margin-bottom:1.2rem;
+  border-radius:var(--radius-lg);
+  border:0.5px solid var(--border);
+  overflow:hidden;
+  transition:box-shadow 0.25s;
+}
+.layer:hover{box-shadow:var(--shadow)}
+.layer-header{
+  padding:0.9rem 1.2rem;display:flex;align-items:center;gap:0.75rem;
+  cursor:default;
+}
+.layer-header .layer-icon{
+  width:36px;height:36px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.layer-header .layer-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.layer-header .layer-title{font-weight:600;font-size:0.95rem}
+.layer-header .layer-desc{font-size:0.82rem;color:var(--text2);margin-top:1px}
+
+/* Cards grid */
+.cards{
+  display:grid;gap:8px;
+  padding:0 0.9rem 0.9rem;
+}
+.cards-4{grid-template-columns:repeat(4,1fr)}
+.cards-6{grid-template-columns:repeat(3,1fr)}
+.cards-5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:700px){
+  .cards-4,.cards-6,.cards-5{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:440px){
+  .cards-4,.cards-6,.cards-5{grid-template-columns:1fr}
+}
+
+/* Card */
+.card{
+  border-radius:var(--radius);padding:0.7rem 0.8rem;
+  cursor:pointer;transition:all 0.2s;position:relative;
+  border:0.5px solid transparent;
+}
+.card:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.card:active{transform:scale(0.98)}
+.card .card-label{font-weight:600;font-size:0.84rem;margin-bottom:3px}
+.card .card-sub{font-size:0.78rem;color:var(--text2)}
+.card .card-arrow{
+  position:absolute;top:8px;right:8px;
+  font-size:0.65rem;opacity:0;transition:opacity 0.2s;
+}
+.card:hover .card-arrow{opacity:0.5}
+
+/* Flow steps */
+.flow{
+  display:flex;align-items:center;gap:0;
+  padding:0 0.9rem 0.6rem;overflow-x:auto;
+}
+.flow-step{
+  flex:1;min-width:0;padding:0.6rem 0.7rem;
+  border-radius:var(--radius);cursor:pointer;
+  transition:all 0.2s;border:0.5px solid transparent;
+  position:relative;
+}
+.flow-step:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.flow-step .step-num{font-size:0.7rem;font-weight:600;color:var(--text3);margin-bottom:2px}
+.flow-step .step-title{font-weight:600;font-size:0.84rem}
+.flow-step .step-sub{font-size:0.76rem;color:var(--text2)}
+.flow-arrow{
+  flex-shrink:0;width:24px;display:flex;align-items:center;justify-content:center;
+  color:var(--text3);font-size:0.9rem;
+}
+
+/* Output bar */
+.output-bar{
+  margin:0 0.9rem 0.9rem;padding:0.7rem 1rem;
+  border-radius:var(--radius);cursor:pointer;
+  display:flex;align-items:center;gap:0.6rem;
+  transition:all 0.2s;
+}
+.output-bar:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.output-bar .out-icon{display:flex;align-items:center;justify-content:center}
+.output-bar .out-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.output-bar .out-label{font-weight:600;font-size:0.84rem}
+.output-bar .out-sub{font-size:0.78rem;color:var(--text2)}
+
+/* Git bar */
+.git-layer{
+  margin-bottom:1.2rem;border-radius:var(--radius-lg);
+  border:0.5px solid var(--border);padding:0.9rem 1.2rem;
+  display:flex;align-items:center;gap:0.75rem;
+  cursor:pointer;transition:all 0.2s;
+}
+.git-layer:hover{box-shadow:var(--shadow)}
+.git-layer .git-icon{
+  width:36px;height:36px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.git-layer .git-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Self-improvement note */
+.loop-note{
+  text-align:center;padding:0.6rem;
+  font-size:0.78rem;color:var(--text3);
+  display:flex;align-items:center;justify-content:center;gap:0.4rem;
+}
+
+/* Layer connectors */
+.connector{
+  display:flex;justify-content:center;padding:4px 0;
+}
+.connector svg{width:20px;height:20px;color:var(--text3)}
+
+/* Detail panel */
+.detail-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.35);
+  display:none;align-items:center;justify-content:center;
+  z-index:1000;padding:1rem;
+  animation:fadeIn 0.2s ease;
+}
+.detail-overlay.active{display:flex}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.detail-panel{
+  background:var(--bg);border-radius:var(--radius-lg);
+  max-width:640px;width:100%;max-height:85vh;overflow-y:auto;
+  box-shadow:var(--shadow-lg);animation:slideUp 0.25s ease;
+  border:0.5px solid var(--border);
+}
+.detail-top{
+  padding:1.2rem 1.4rem 1rem;display:flex;align-items:flex-start;gap:0.8rem;
+  border-bottom:0.5px solid var(--border);position:sticky;top:0;
+  background:var(--bg);z-index:1;border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+}
+.detail-top .dt-icon{
+  width:40px;height:40px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.detail-top .dt-icon svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.detail-top .dt-title{font-weight:700;font-size:1.05rem}
+.detail-top .dt-sub{font-size:0.82rem;color:var(--text2);margin-top:2px}
+.detail-close{
+  margin-left:auto;width:32px;height:32px;border-radius:8px;
+  border:none;background:var(--bg2);color:var(--text2);
+  cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;
+  transition:all 0.15s;flex-shrink:0;
+}
+.detail-close:hover{background:var(--bg3);color:var(--text)}
+.detail-body{padding:1.2rem 1.4rem 1.4rem}
+.detail-body h3{font-size:0.88rem;font-weight:600;margin:1rem 0 0.4rem;color:var(--text)}
+.detail-body h3:first-child{margin-top:0}
+.detail-body p{font-size:0.88rem;color:var(--text2);margin-bottom:0.6rem;line-height:1.65}
+.detail-body code{
+  font-family:'DM Mono',monospace;font-size:0.78rem;
+  background:var(--bg2);padding:1px 6px;border-radius:4px;
+}
+.detail-body .code-block{
+  background:var(--bg2);border-radius:var(--radius);
+  padding:0.8rem 1rem;margin:0.5rem 0 0.8rem;
+  font-family:'DM Mono',monospace;font-size:0.75rem;
+  line-height:1.7;overflow-x:auto;color:var(--text2);
+  border:0.5px solid var(--border);
+}
+.detail-body ul{margin:0.3rem 0 0.6rem 1.2rem;font-size:0.88rem;color:var(--text2)}
+.detail-body ul li{margin-bottom:0.35rem;line-height:1.55}
+.detail-body .tip{
+  background:var(--amber-light);border-radius:var(--radius);
+  padding:0.7rem 0.9rem;margin:0.6rem 0;font-size:0.84rem;
+  border-left:3px solid var(--amber);color:var(--text2);line-height:1.55;
+}
+
+/* Color themes for layers */
+.l-purple{background:var(--purple-light)}
+.l-purple .layer-header{background:var(--purple-light)}
+.l-purple .layer-icon{background:var(--purple);color:#fff}
+.l-purple .card{background:rgba(255,255,255,0.5)}
+@media(prefers-color-scheme:dark){.l-purple .card{background:rgba(255,255,255,0.06)}}
+.c-purple-card{border-color:var(--purple-mid) !important}
+
+.l-teal{background:var(--teal-light)}
+.l-teal .layer-header{background:var(--teal-light)}
+.l-teal .layer-icon{background:var(--teal);color:#fff}
+.l-teal .card{background:rgba(255,255,255,0.5)}
+@media(prefers-color-scheme:dark){.l-teal .card{background:rgba(255,255,255,0.06)}}
+
+.l-coral{background:var(--coral-light)}
+.l-coral .layer-header{background:var(--coral-light)}
+.l-coral .layer-icon{background:var(--coral);color:#fff}
+.l-coral .card{background:rgba(255,255,255,0.5)}
+@media(prefers-color-scheme:dark){.l-coral .card{background:rgba(255,255,255,0.06)}}
+
+.l-blue{background:var(--blue-light)}
+.l-blue .layer-header{background:var(--blue-light)}
+.l-blue .layer-icon{background:var(--blue);color:#fff}
+.l-blue .flow-step{background:rgba(255,255,255,0.5)}
+.l-blue .output-bar{background:var(--amber-light)}
+@media(prefers-color-scheme:dark){
+  .l-blue .flow-step{background:rgba(255,255,255,0.06)}
+  .l-blue .output-bar{background:var(--amber-light)}
+}
+
+.g-gray{background:var(--bg2)}
+.g-gray .git-icon{background:var(--gray-dark);color:#fff}
+@media(prefers-color-scheme:dark){.g-gray .git-icon{background:var(--gray-mid);color:#18181a}}
+
+.dt-purple{background:var(--purple);color:#fff}
+.dt-teal{background:var(--teal);color:#fff}
+.dt-coral{background:var(--coral);color:#fff}
+.dt-blue{background:var(--blue);color:#fff}
+.dt-amber{background:var(--amber);color:#fff}
+.dt-gray{background:var(--gray-dark);color:#fff}
+@media(prefers-color-scheme:dark){.dt-gray{background:var(--gray-mid);color:#18181a}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- Header -->
+<div class="header">
+  <h1>AI Chief of Staff — architektura systému</h1>
+</div>
+
+<!-- Layer 1: CLAUDE.md -->
+<div class="layer l-purple">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg></div>
+    <div><div class="layer-title">CLAUDE.md — ústava AI</div><div class="layer-desc">~100 řádků pravidel, která řídí každou session, každý projekt</div></div>
+  </div>
+  <div class="cards cards-4">
+    <div class="card" onclick="showDetail('plan')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Plánuj</div>
+      <div class="card-sub">3+ kroky → strukturovaný plán</div>
+    </div>
+    <div class="card" onclick="showDetail('second-opinion')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Second opinion</div>
+      <div class="card-sub">3 modely, až 3 kola review</div>
+    </div>
+    <div class="card" onclick="showDetail('learnings')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Learnings</div>
+      <div class="card-sub">Chyba → pravidlo → zlepšení</div>
+    </div>
+    <div class="card" onclick="showDetail('verify')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Verifikace</div>
+      <div class="card-sub">Důkaz před označením done</div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 2: MCP -->
+<div class="layer l-teal">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m7 12 3 3 7-7"/></svg></div>
+    <div><div class="layer-title">MCP konektory — 12+ integrací</div><div class="layer-desc">AI žije v reálném pracovním prostředí, ne v odděleném okně</div></div>
+  </div>
+  <div class="cards cards-6">
+    <div class="card" onclick="showDetail('mcp-pm')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Projektové řízení</div>
+      <div class="card-sub">Stav, úkoly, tickety</div>
+    </div>
+    <div class="card" onclick="showDetail('mcp-kb')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Knowledge base</div>
+      <div class="card-sub">Dokumentace, wiki</div>
+    </div>
+    <div class="card" onclick="showDetail('mcp-email')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Email</div>
+      <div class="card-sub">Komunikační vlákna</div>
+    </div>
+    <div class="card" onclick="showDetail('mcp-calendar')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Kalendář</div>
+      <div class="card-sub">Schůzky, plánování</div>
+    </div>
+    <div class="card" onclick="showDetail('mcp-design')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Design nástroje</div>
+      <div class="card-sub">Figma, mockupy</div>
+    </div>
+    <div class="card" onclick="showDetail('mcp-code')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Git repozitáře</div>
+      <div class="card-sub">Kód, review, CI/CD</div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 3: Skills -->
+<div class="layer l-coral">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></div>
+    <div><div class="layer-title">Custom skills — znovupoužitelné workflow</div><div class="layer-desc">Markdown soubory s enkódovanou expertizou, nový skill za pár minut</div></div>
+  </div>
+  <div class="cards cards-4">
+    <div class="card" onclick="showDetail('skill-opinion')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Second opinion</div>
+      <div class="card-sub">Multi-AI review, severity rating</div>
+    </div>
+    <div class="card" onclick="showDetail('skill-architect')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Enterprise architect</div>
+      <div class="card-sub">Topologie, migrace, evaluace</div>
+    </div>
+    <div class="card" onclick="showDetail('skill-superpowers')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Superpowers</div>
+      <div class="card-sub">TDD, debugging, orchestrace</div>
+    </div>
+    <div class="card" onclick="showDetail('skill-swarm')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Swarm</div>
+      <div class="card-sub">6 paralelních agentů</div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 4: Workflow -->
+<div class="layer l-blue">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10z"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg></div>
+    <div><div class="layer-title">Denní workflow</div><div class="layer-desc">VS Code + 3–5 Claude Code sessions paralelně, každá na jiném projektu</div></div>
+  </div>
+  <div class="flow">
+    <div class="flow-step" onclick="showDetail('wf-context')">
+      <div class="step-num">01</div>
+      <div class="step-title">Kontext</div>
+      <div class="step-sub">MCP pull / Inputs/</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('wf-intent')">
+      <div class="step-num">02</div>
+      <div class="step-title">Intent</div>
+      <div class="step-sub">Cíl a rozhodnutí</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('wf-ai')">
+      <div class="step-num">03</div>
+      <div class="step-title">AI práce</div>
+      <div class="step-sub">Plán + 2nd opinion</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('wf-review')">
+      <div class="step-num">04</div>
+      <div class="step-title">Review</div>
+      <div class="step-sub">CEO rozhodnutí</div>
+    </div>
+  </div>
+  <div class="output-bar" onclick="showDetail('wf-output')">
+    <div class="out-icon"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15l2 2 4-4"/></svg></div>
+    <div>
+      <div class="out-label">Výstup: HTML report / tickety / architektura / strategická doporučení</div>
+      <div class="out-sub">S kompletní podpůrnou analýzou a zdrojovými citacemi</div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 5: Git -->
+<div class="git-layer g-gray" onclick="showDetail('git')">
+  <div class="git-icon"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg></div>
+  <div>
+    <div style="font-weight:600;font-size:0.95rem">Git — vše verzované</div>
+    <div style="font-size:0.82rem;color:var(--text2)">CLAUDE.md, skills, plány, learnings — sleduje evoluci systému i myšlení</div>
+  </div>
+  <div style="margin-left:auto"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:var(--text3);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+</div>
+
+
+</div><!-- /container -->
+
+<!-- Detail overlay -->
+<div class="detail-overlay" id="detailOverlay" onclick="if(event.target===this)closeDetail()">
+  <div class="detail-panel" id="detailPanel"></div>
+</div>
+
+<script>
+const svgIcons = {
+  doc: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 7h6"/><path d="M8 11h8"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+  plug: '<svg viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m7 12 3 3 7-7"/></svg>',
+  sparkle: '<svg viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10z"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg>',
+  filecheck: '<svg viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></svg>',
+  git: '<svg viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>',
+  lightbulb: '<svg viewBox="0 0 24 24" style="width:16px;height:16px;display:inline-block;vertical-align:-2px;margin-right:4px;stroke:var(--amber);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>'
+};
+const details = {
+  'plan': {
+    icon: svgIcons.doc, iconClass: 'dt-purple',
+    title: 'Plánuj před akcí',
+    sub: 'Pravidlo CLAUDE.md',
+    body: `
+      <h3>Jak to funguje</h3>
+      <p>Jakýkoliv úkol s 3 a více kroky automaticky vstoupí do strukturovaného plánovacího režimu. AI nejprve napíše plán, ověří ho a teprve poté začne s realizací.</p>
+      <h3>Klíčové principy</h3>
+      <ul>
+        <li>Pokud se něco pokazí, AI se zastaví a přeplánuje — netlačí naslepo dál</li>
+        <li>Všechny plány se ukládají do <code>docs/plans/</code> s timestampy</li>
+        <li>AI se může vrátit a vyhodnotit, jak se myšlení vyvíjelo v čase</li>
+      </ul>
+      <div class="code-block">projects/
+  ├── architektura/
+  │   └── docs/plans/
+  │       ├── 2026-03-10_migration-plan.md
+  │       └── 2026-03-12_migration-plan-v2.md
+  └── hockey/
+      └── docs/plans/
+          └── 2026-03-08_ahl-analysis.md</div>
+      <div class="tip">${svgIcons.lightbulb} Plány jsou verzované v Gitu, takže lze sledovat celou evoluci rozhodování.</div>
+    `
+  },
+  'second-opinion': {
+    icon: svgIcons.eye, iconClass: 'dt-purple',
+    title: 'Automatický second opinion',
+    sub: 'Pravidlo CLAUDE.md',
+    body: `
+      <h3>Multi-AI review</h3>
+      <p>Každý významný výstup (architektonické rozhodnutí, strategická analýza, plán) automaticky projde review od tří nezávislých AI modelů. Každý hodnotí z jiného úhlu pohledu.</p>
+      <h3>Proces</h3>
+      <ul>
+        <li>Systém sám vybírá modely podle typu review</li>
+        <li>Každý review dostane severity rating (kritické / vysoké / střední)</li>
+        <li>Feedback se syntetizuje s confidence skóre</li>
+        <li>Změny se promítnou do plánu — až 3 iterační kola</li>
+        <li>Děje se to automaticky, ne na vyžádání</li>
+      </ul>
+      <div class="tip">${svgIcons.lightbulb} Toto je klíčový diferenciátor oproti běžnému promptování. Second opinion odchytí slepé úhly, které by jednotlivý model přehlédl.</div>
+    `
+  },
+  'learnings': {
+    icon: svgIcons.book, iconClass: 'dt-purple',
+    title: 'Zachytávání learnings',
+    sub: 'Pravidlo CLAUDE.md — institucionální paměť',
+    body: `
+      <h3>Jak systém akumuluje znalosti</h3>
+      <p>Každý projekt postupně buduje doménové znalosti: ověřené poznatky s citacemi zdrojů. Lekce z chyb se automaticky mění na pravidla, která zabraňují opakování stejné chyby.</p>
+      <h3>Mechanismus</h3>
+      <ul>
+        <li>Validated findings se ukládají s citacemi zdrojů</li>
+        <li>Chyba → korekce od CEO → nové pravidlo v systému</li>
+        <li>Všechno verzované v docs, building institutional memory</li>
+        <li>Znalosti se kumulují — systém je každým dnem lepší</li>
+      </ul>
+      <h3>Příklady doménových znalostí</h3>
+      <ul>
+        <li>Hockey projekt: pravidla způsobilosti hráčů AHL</li>
+        <li>Architektura: topologie platformy, migrační patterny</li>
+        <li>Marketing: znalosti kampaní, audience segmentace</li>
+      </ul>
+      <div class="tip">${svgIcons.lightbulb} Týdenní hooks k systémům provozovaným AI frontrunners přináší nové nápady na zlepšení.</div>
+    `
+  },
+  'verify': {
+    icon: svgIcons.check, iconClass: 'dt-purple',
+    title: 'Verifikace výstupů',
+    sub: 'Pravidlo CLAUDE.md',
+    body: `
+      <h3>Evidence before assertions</h3>
+      <p>AI nikdy neoznačí úkol jako dokončený, aniž by prokázala, že výstup splňuje požadavky. Nestačí tvrzení — je potřeba důkaz.</p>
+      <h3>Co to znamená v praxi</h3>
+      <ul>
+        <li>Architektonický návrh → musí projít checkem proti platformovým principům</li>
+        <li>Strategická analýza → musí mít podpůrná data a citace</li>
+        <li>Kód → musí projít testy a lintingem</li>
+        <li>Report → musí odpovídat zadaným kritériím</li>
+      </ul>
+      <div class="tip">${svgIcons.lightbulb} Toto pravidlo zabraňuje AI "halucinacím" — systém nemůže prohlásit něco za hotové bez ověření.</div>
+    `
+  },
+  'mcp-pm': {
+    icon: svgIcons.plug, iconClass: 'dt-teal',
+    title: 'Projektové řízení (MCP)',
+    sub: 'MCP konektor',
+    body: `
+      <h3>Integrace s project management nástroji</h3>
+      <p>AI čte stav projektů, úkoly, tickety a propojuje je s kontextem z ostatních systémů. Může vytvářet nové tickety jako výstup analýzy.</p>
+      <h3>Princip</h3>
+      <ul>
+        <li>Nejen čte data — propojuje kontext napříč systémy</li>
+        <li>Stav projektu × dokumentace × komunikační vlákna = informované rozhodování</li>
+        <li>AI vytváří výstupní tickety s plným kontextem</li>
+      </ul>
+    `
+  },
+  'mcp-kb': {
+    icon: svgIcons.plug, iconClass: 'dt-teal',
+    title: 'Knowledge base (MCP)',
+    sub: 'MCP konektor',
+    body: `
+      <h3>Přístup k dokumentaci a wiki</h3>
+      <p>AI má přístup k interním knowledge base systémům — dokumentaci, wiki, specifikacím. Může z nich čerpat kontext pro analýzy a rozhodování.</p>
+      <h3>Klíčové</h3>
+      <ul>
+        <li>AI se „seznámí" s projektem tím, že si stáhne relevantní dokumenty</li>
+        <li>Propojuje knowledge base s aktuálním stavem projektu</li>
+        <li>Ukládá nové poznatky zpět jako learnings</li>
+      </ul>
+    `
+  },
+  'mcp-email': {
+    icon: svgIcons.plug, iconClass: 'dt-teal',
+    title: 'Email (MCP)',
+    sub: 'MCP konektor',
+    body: `
+      <h3>Komunikační kontext</h3>
+      <p>Připojení k emailu umožňuje AI sledovat komunikační vlákna a propojovat je s projekty. AI vidí, kdo co řekl, jaký je kontext jednání.</p>
+    `
+  },
+  'mcp-calendar': {
+    icon: svgIcons.plug, iconClass: 'dt-teal',
+    title: 'Kalendář (MCP)',
+    sub: 'MCP konektor',
+    body: `
+      <h3>Plánování a kontext schůzek</h3>
+      <p>AI vidí nadcházející schůzky, může připravit briefing a propojit kalendář s relevantními dokumenty a emaily.</p>
+    `
+  },
+  'mcp-design': {
+    icon: svgIcons.plug, iconClass: 'dt-teal',
+    title: 'Design nástroje (MCP)',
+    sub: 'MCP konektor',
+    body: `
+      <h3>Propojení s designovými nástroji</h3>
+      <p>AI přistupuje k mockupům, wireframům a design specifikacím. Může evaluovat návrhy proti architektonickým principům.</p>
+    `
+  },
+  'mcp-code': {
+    icon: svgIcons.plug, iconClass: 'dt-teal',
+    title: 'Git repozitáře (MCP)',
+    sub: 'MCP konektor',
+    body: `
+      <h3>Přístup ke kódu a CI/CD</h3>
+      <p>AI čte kódovou základnu, code reviews a CI/CD pipeline. Může analyzovat technický dluh, navrhovat architekturu a evaluovat pull requesty.</p>
+    `
+  },
+  'skill-opinion': {
+    icon: svgIcons.sparkle, iconClass: 'dt-coral',
+    title: 'Skill: Second opinion',
+    sub: 'Znovupoužitelný workflow (markdown soubor)',
+    body: `
+      <h3>Co dělá</h3>
+      <p>Odesílá libovolný výstup k review více AI modelům. Modely se automaticky vybírají podle typu review (technický, strategický, kreativní).</p>
+      <h3>Proces</h3>
+      <ul>
+        <li>Výstup → odeslání 3 modelům</li>
+        <li>Každý model hodnotí z jiného úhlu</li>
+        <li>Synthesis s severity ratings (kritické / vysoké / střední)</li>
+        <li>Automaticky se spouští na všech significant outputs</li>
+      </ul>
+      <div class="tip">${svgIcons.lightbulb} Tento skill je v CLAUDE.md nastaven jako default — nemusíte o něj žádat.</div>
+    `
+  },
+  'skill-architect': {
+    icon: svgIcons.sparkle, iconClass: 'dt-coral',
+    title: 'Skill: Enterprise architect',
+    sub: 'Znovupoužitelný workflow (markdown soubor)',
+    body: `
+      <h3>Zakódovaná enterprise expertise</h3>
+      <p>Skill obsahuje topologii platformy, operační principy a migrační patterny. Nový návrh služby se evaluuje proti všem těmto parametrům během minut.</p>
+      <h3>Před vs. po</h3>
+      <ul>
+        <li><strong>Dříve:</strong> committee meetings, týdny diskuzí</li>
+        <li><strong>Nyní:</strong> evaluace během minut s plným kontextem</li>
+      </ul>
+      <div class="tip">${svgIcons.lightbulb} Skill akumuluje doménové znalosti — čím déle běží, tím přesnější evaluace.</div>
+    `
+  },
+  'skill-superpowers': {
+    icon: svgIcons.sparkle, iconClass: 'dt-coral',
+    title: 'Skill: Superpowers',
+    sub: 'Kolekce workflow skills',
+    body: `
+      <h3>Sada disciplínovaných workflow</h3>
+      <p>Kolekce skills, které vynucují disciplínu — AI nemůže přeskočit kroky, i když se úkol zdá jednoduchý.</p>
+      <h3>Zahrnuté workflow</h3>
+      <ul>
+        <li><strong>Strukturovaný brainstorming</strong> před jakoukoliv kreativní prací</li>
+        <li><strong>Test-driven development</strong> — testy před implementací</li>
+        <li><strong>Systematický debugging</strong> — krok po kroku, ne naslepo</li>
+        <li><strong>Paralelní orchestrace agentů</strong></li>
+        <li><strong>Psaní plánů s review gates</strong></li>
+      </ul>
+    `
+  },
+  'skill-swarm': {
+    icon: svgIcons.sparkle, iconClass: 'dt-coral',
+    title: 'Skill: Swarm',
+    sub: 'Fázová orchestrace pro komplexní projekty',
+    body: `
+      <h3>Paralelní agenti s review gates</h3>
+      <p>Orchestrace pro složité projekty: research → analýza → doporučení. Mezi každou fází je review gate. Navíc spouští agenty paralelně.</p>
+      <h3>Jak to vypadá v praxi</h3>
+      <ul>
+        <li>Jedna Claude Code session automaticky spustí 6 paralelních agentů</li>
+        <li>Každý agent řeší jiný podúkol</li>
+        <li>Výsledky se syntetizují dohromady</li>
+        <li>Mezi fázemi je review gate — pokračuje se až po kontrole</li>
+      </ul>
+      <div class="code-block">Fáze 1: Research (6 agentů paralelně)
+    ↓ review gate
+Fáze 2: Analýza a syntéza
+    ↓ review gate
+Fáze 3: Doporučení + finální report</div>
+    `
+  },
+  'wf-context': {
+    icon: svgIcons.play, iconClass: 'dt-blue',
+    title: 'Krok 1: Načtení kontextu',
+    sub: 'Denní workflow',
+    body: `
+      <h3>Dva způsoby vstupu</h3>
+      <p>Pokud data žijí v připojených systémech, řeknete AI, aby se seznámila. Stáhne si vše potřebné přes MCP konektory.</p>
+      <p>Pokud ne, prostě dropnete soubory do <code>Inputs/</code> složky v projektu — raw data, dokumenty, screenshoty. AI si je převede na markup.</p>
+      <div class="code-block">projects/hockey/
+  └── Inputs/
+      ├── ahl-roster-2026.csv
+      ├── salary-caps.pdf
+      └── scout-notes.png</div>
+    `
+  },
+  'wf-intent': {
+    icon: svgIcons.play, iconClass: 'dt-blue',
+    title: 'Krok 2: Definice intentu',
+    sub: 'Denní workflow',
+    body: `
+      <h3>Co potřebujete, jaká rozhodnutí děláte</h3>
+      <p>Definujete, co potřebujete a jaká rozhodnutí se snažíte udělat. Neříkáte AI <em>jak</em>, ale <em>co</em> a <em>proč</em>.</p>
+      <p>Příklady intentu:</p>
+      <ul>
+        <li>"Potřebuji evaluovat tento návrh mikroslužby proti naší platformové topologii"</li>
+        <li>"Analyzuj AHL hráče a doporuč strategii pro přivedení lídrů do Evropy"</li>
+        <li>"Připrav komunikaci pro board o Q1 výsledcích"</li>
+      </ul>
+    `
+  },
+  'wf-ai': {
+    icon: svgIcons.play, iconClass: 'dt-blue',
+    title: 'Krok 3: AI pracuje',
+    sub: 'Denní workflow',
+    body: `
+      <h3>Research, plán, second opinion — automaticky</h3>
+      <p>AI provádí výzkum, staví plán, spouští second opinion kola automaticky. Tento krok běží na pozadí — můžete mezitím pracovat na jiném projektu v paralelní Claude Code session.</p>
+      <h3>Co se děje pod kapotou</h3>
+      <ul>
+        <li>Výzkum z připojených zdrojů</li>
+        <li>Strukturovaný plán (uložený v docs/plans/)</li>
+        <li>Automatické second opinion kola (3 modely, až 3 iterace)</li>
+        <li>Swarm může spustit 6 paralelních agentů</li>
+      </ul>
+    `
+  },
+  'wf-review': {
+    icon: svgIcons.play, iconClass: 'dt-blue',
+    title: 'Krok 4: CEO review',
+    sub: 'Denní workflow',
+    body: `
+      <h3>Klíčová rozhodnutí dělá člověk</h3>
+      <p>CEO přezkoumá plán, udělá klíčová rozhodnutí a upraví směr. Systém je asistent, ne autopilot.</p>
+      <ul>
+        <li>Review plánu a second opinion výsledků</li>
+        <li>Strategická rozhodnutí a úprava směru</li>
+        <li>Korekce, které se stávají novými learnings</li>
+      </ul>
+    `
+  },
+  'wf-output': {
+    icon: svgIcons.filecheck, iconClass: 'dt-amber',
+    title: 'Výstupy systému',
+    sub: 'Co AI Chief of Staff produkuje',
+    body: `
+      <h3>Formáty výstupů</h3>
+      <ul>
+        <li><strong>Komplexní HTML reporty</strong> s interaktivními vizualizacemi</li>
+        <li><strong>Sady projektových ticketů</strong> připravené k importu</li>
+        <li><strong>Architektonické dokumenty</strong> s plnou analýzou</li>
+        <li><strong>Strategická doporučení</strong> s podpůrnými daty a citacemi</li>
+        <li><strong>Operační příručky</strong> (např. pro hokejový klub)</li>
+      </ul>
+      <h3>Příklad: Hockey projekt</h3>
+      <p>Systém analyzoval všechny AHL hráče, doporučil strategii pro přivedení lídrů do Evropy, a dodal reálná data, kontakty a průvodce — kompletní operační manuál.</p>
+      <div class="tip">${svgIcons.lightbulb} Práce, která by trvala dny nebo týdny (delegování, budování kontextu, iterační cykly), se dokončí za hodiny.</div>
+    `
+  },
+  'git': {
+    icon: svgIcons.git, iconClass: 'dt-gray',
+    title: 'Git jako páteř systému',
+    sub: 'Verzování všeho',
+    body: `
+      <h3>Proč Git</h3>
+      <p>Celý CoS systém žije v Gitu. Každá změna CLAUDE.md, každý skill, plán, learning — vše je sledováno s plnou historií.</p>
+      <h3>Co to umožňuje</h3>
+      <ul>
+        <li>Vidíte, jak se systém i vaše myšlení vyvíjelo v čase</li>
+        <li>Můžete se vrátit k jakékoliv verzi</li>
+        <li>Self-improvement loop: chyba → korekce → commit → systém je lepší</li>
+        <li>Týdenní hooks přinášejí nápady od AI frontrunnerů</li>
+      </ul>
+      <h3>Self-improvement cyklus</h3>
+      <div class="code-block">1. AI udělá chybu
+2. CEO opraví a vysvětlí proč
+3. AI vytvoří nové pravidlo/learning
+4. Commit do Gitu
+5. Příště se chyba neopakuje
+6. Zpět na krok 1 — systém se zlepšuje</div>
+      <div class="tip">${svgIcons.lightbulb} "Systém se opravdu zlepšuje. První slušná verze běžela za 2 hodiny. Tempo nyní znamená všechno." — D. Šenkypl</div>
+    `
+  }
+};
+
+function showDetail(id) {
+  const d = details[id];
+  if (!d) return;
+  const panel = document.getElementById('detailPanel');
+  panel.innerHTML = `
+    <div class="detail-top">
+      <div class="dt-icon ${d.iconClass}">${d.icon}</div>
+      <div>
+        <div class="dt-title">${d.title}</div>
+        <div class="dt-sub">${d.sub}</div>
+      </div>
+      <button class="detail-close" onclick="closeDetail()" aria-label="Zavřít">&times;</button>
+    </div>
+    <div class="detail-body">${d.body}</div>
+  `;
+  document.getElementById('detailOverlay').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDetail() {
+  document.getElementById('detailOverlay').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+</script>
+</body>
+</html>
