@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Osobní operační systém — Architektura</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fafaf8;--bg2:#f3f2ee;--bg3:#eae9e4;
+  --text:#111110;--text2:#484844;--text3:#7a7a74;
+  --border:#d8d7d2;--border2:#c4c3bc;
+  --purple:#6c5ce7;--purple-light:#eeedfe;--purple-mid:#afa9ec;--purple-dark:#3c3489;
+  --teal:#1d9e75;--teal-light:#e1f5ee;--teal-mid:#5dcaa5;--teal-dark:#085041;
+  --coral:#d85a30;--coral-light:#faece7;--coral-mid:#f0997b;--coral-dark:#712b13;
+  --blue:#378add;--blue-light:#e6f1fb;--blue-mid:#85b7eb;--blue-dark:#0c447c;
+  --amber:#ba7517;--amber-light:#faeeda;--amber-mid:#fac775;--amber-dark:#633806;
+  --gray-mid:#b4b2a9;--gray-dark:#444441;
+  --radius:10px;--radius-lg:14px;
+  --shadow:0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06);
+  --shadow-lg:0 4px 16px rgba(0,0,0,0.08), 0 12px 40px rgba(0,0,0,0.1);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#18181a;--bg2:#222224;--bg3:#2c2c2e;
+    --text:#eeece5;--text2:#b8b6b0;--text3:#8a887f;
+    --border:#3a3a3c;--border2:#4a4a4c;
+    --purple:#afa9ec;--purple-light:#26215c;--purple-mid:#7f77dd;--purple-dark:#cecbf6;
+    --teal:#5dcaa5;--teal-light:#04342c;--teal-mid:#1d9e75;--teal-dark:#9fe1cb;
+    --coral:#f0997b;--coral-light:#4a1b0c;--coral-mid:#d85a30;--coral-dark:#f5c4b3;
+    --blue:#85b7eb;--blue-light:#042c53;--blue-mid:#378add;--blue-dark:#b5d4f4;
+    --amber:#fac775;--amber-light:#412402;--amber-mid:#ef9f27;--amber-dark:#faeeda;
+    --gray-mid:#888780;--gray-dark:#d3d1c7;
+    --shadow:0 1px 3px rgba(0,0,0,0.2), 0 4px 12px rgba(0,0,0,0.25);
+    --shadow-lg:0 4px 16px rgba(0,0,0,0.3), 0 12px 40px rgba(0,0,0,0.35);
+  }
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{
+  font-family:'DM Sans',system-ui,sans-serif;
+  background:var(--bg);color:var(--text);
+  line-height:1.6;min-height:100vh;
+  padding:2rem 1rem 4rem;
+}
+.container{max-width:820px;margin:0 auto}
+
+/* Header */
+.header{text-align:center;margin-bottom:2.5rem}
+.header h1{font-size:1.6rem;font-weight:700;letter-spacing:-0.02em;margin-bottom:0.3rem}
+.header .subtitle{font-size:0.9rem;color:var(--text2)}
+
+/* Layer */
+.layer{
+  margin-bottom:1.2rem;
+  border-radius:var(--radius-lg);
+  border:0.5px solid var(--border);
+  overflow:hidden;
+  transition:box-shadow 0.25s;
+}
+.layer:hover{box-shadow:var(--shadow)}
+.layer-header{
+  padding:0.9rem 1.2rem;display:flex;align-items:center;gap:0.75rem;
+  cursor:default;
+}
+.layer-header .layer-icon{
+  width:36px;height:36px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;
+}
+.layer-header .layer-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.layer-header .layer-title{font-weight:700;font-size:1rem}
+.layer-header .layer-desc{font-size:0.84rem;color:var(--text2);margin-top:1px}
+
+/* Cards grid */
+.cards{
+  display:grid;gap:8px;
+  padding:0 0.9rem 0.9rem;
+}
+.cards-4{grid-template-columns:repeat(4,1fr)}
+.cards-5{grid-template-columns:repeat(5,1fr)}
+.cards-6{grid-template-columns:repeat(3,1fr)}
+@media(max-width:700px){
+  .cards-4,.cards-5,.cards-6{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:440px){
+  .cards-4,.cards-5,.cards-6{grid-template-columns:1fr}
+}
+
+/* Card */
+.card{
+  border-radius:var(--radius);padding:0.7rem 0.8rem;
+  cursor:pointer;transition:all 0.2s;position:relative;
+  border:0.5px solid transparent;
+}
+.card:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.card:active{transform:scale(0.98)}
+.card .card-label{font-weight:600;font-size:0.88rem;margin-bottom:3px}
+.card .card-sub{font-size:0.8rem;color:var(--text2)}
+.card .card-arrow{
+  position:absolute;top:8px;right:8px;
+  font-size:0.65rem;opacity:0;transition:opacity 0.2s;
+}
+.card:hover .card-arrow{opacity:0.5}
+
+/* Flow steps */
+.flow{
+  display:flex;align-items:center;gap:0;
+  padding:0 0.9rem 0.6rem;overflow-x:auto;
+}
+.flow-step{
+  flex:1;min-width:0;padding:0.6rem 0.7rem;
+  border-radius:var(--radius);cursor:pointer;
+  transition:all 0.2s;border:0.5px solid transparent;
+  position:relative;
+}
+.flow-step:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.flow-step .step-num{font-size:0.72rem;font-weight:600;color:var(--text3);margin-bottom:2px}
+.flow-step .step-title{font-weight:600;font-size:0.88rem}
+.flow-step .step-sub{font-size:0.78rem;color:var(--text2)}
+.flow-arrow{
+  flex-shrink:0;width:24px;display:flex;align-items:center;justify-content:center;
+  color:var(--text3);font-size:0.9rem;
+}
+
+/* Output bar */
+.output-bar{
+  margin:0 0.9rem 0.9rem;padding:0.7rem 1rem;
+  border-radius:var(--radius);cursor:pointer;
+  display:flex;align-items:center;gap:0.6rem;
+  transition:all 0.2s;
+}
+.output-bar:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.output-bar .out-icon{display:flex;align-items:center;justify-content:center}
+.output-bar .out-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.output-bar .out-label{font-weight:600;font-size:0.88rem}
+.output-bar .out-sub{font-size:0.8rem;color:var(--text2)}
+
+/* Git bar */
+.git-layer{
+  margin-bottom:1.2rem;border-radius:var(--radius-lg);
+  border:0.5px solid var(--border);padding:0.9rem 1.2rem;
+  display:flex;align-items:center;gap:0.75rem;
+  cursor:pointer;transition:all 0.2s;
+}
+.git-layer:hover{box-shadow:var(--shadow)}
+.git-layer .git-icon{
+  width:36px;height:36px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.git-layer .git-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* Layer connectors */
+.connector{
+  display:flex;justify-content:center;padding:4px 0;
+}
+.connector svg{width:20px;height:20px;color:var(--text3)}
+
+/* Agent tree */
+.agent-tree{
+  padding:0 0.9rem 0.9rem;
+}
+.agent-tree-top{
+  display:flex;flex-direction:column;align-items:center;gap:0;
+}
+.agent-node{
+  border-radius:var(--radius);padding:0.7rem 1rem;
+  cursor:pointer;transition:all 0.2s;position:relative;
+  border:0.5px solid transparent;text-align:center;
+  background:rgba(255,255,255,0.5);
+}
+@media(prefers-color-scheme:dark){.agent-node{background:rgba(255,255,255,0.06)}}
+.agent-node:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.agent-node:active{transform:scale(0.98)}
+.agent-node .card-label{font-weight:600;font-size:0.88rem;margin-bottom:3px}
+.agent-node .card-sub{font-size:0.8rem;color:var(--text2)}
+.agent-node .card-arrow{
+  position:absolute;top:8px;right:8px;
+  font-size:0.65rem;opacity:0;transition:opacity 0.2s;
+}
+.agent-node:hover .card-arrow{opacity:0.5}
+
+.agent-orchestrator{
+  width:280px;
+  background:rgba(208,90,48,0.15);
+  border-color:var(--coral-mid);
+}
+@media(prefers-color-scheme:dark){.agent-orchestrator{background:rgba(208,90,48,0.18)}}
+.agent-supervisor{
+  width:240px;
+  background:rgba(208,90,48,0.10);
+  border-color:var(--coral-mid);
+}
+@media(prefers-color-scheme:dark){.agent-supervisor{background:rgba(208,90,48,0.12)}}
+
+.tree-connector{
+  width:2px;height:18px;background:var(--coral-mid);opacity:0.5;
+}
+.tree-branch{
+  display:flex;align-items:flex-start;justify-content:center;position:relative;
+  padding-top:0;
+}
+.tree-branch::before{
+  content:'';position:absolute;top:0;
+  left:calc(50% - var(--branch-half-width, 300px));
+  right:calc(50% - var(--branch-half-width, 300px));
+  height:2px;background:var(--coral-mid);opacity:0.5;
+}
+.tree-branch-connectors{
+  display:flex;justify-content:center;width:100%;
+}
+.tree-leaf-col{
+  display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;
+}
+.tree-leaf-line{
+  width:2px;height:14px;background:var(--coral-mid);opacity:0.5;
+}
+.agent-leaf{
+  width:100%;margin:0 3px;
+  padding:0.55rem 0.5rem;
+  font-size:0.82rem;
+}
+.agent-leaf .card-label{font-size:0.82rem}
+.agent-leaf .card-sub{font-size:0.74rem}
+
+@media(max-width:700px){
+  .tree-branch-connectors{flex-wrap:wrap}
+  .tree-leaf-col{min-width:45%;margin-bottom:6px}
+  .tree-branch::before{display:none}
+  .tree-leaf-line{display:none}
+}
+@media(max-width:440px){
+  .tree-leaf-col{min-width:100%}
+  .agent-orchestrator,.agent-supervisor{width:100%}
+}
+
+/* Detail panel */
+.detail-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.35);
+  display:none;align-items:center;justify-content:center;
+  z-index:1000;padding:1rem;
+  animation:fadeIn 0.2s ease;
+}
+.detail-overlay.active{display:flex}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.detail-panel{
+  background:var(--bg);border-radius:var(--radius-lg);
+  max-width:640px;width:100%;max-height:85vh;overflow-y:auto;
+  box-shadow:var(--shadow-lg);animation:slideUp 0.25s ease;
+  border:0.5px solid var(--border);
+}
+.detail-top{
+  padding:1.2rem 1.4rem 1rem;display:flex;align-items:flex-start;gap:0.8rem;
+  border-bottom:0.5px solid var(--border);position:sticky;top:0;
+  background:var(--bg);z-index:1;border-radius:var(--radius-lg) var(--radius-lg) 0 0;
+}
+.detail-top .dt-icon{
+  width:40px;height:40px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.detail-top .dt-icon svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.detail-top .dt-title{font-weight:700;font-size:1.1rem}
+.detail-top .dt-sub{font-size:0.84rem;color:var(--text2);margin-top:2px}
+.detail-close{
+  margin-left:auto;width:32px;height:32px;border-radius:8px;
+  border:none;background:var(--bg2);color:var(--text2);
+  cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;
+  transition:all 0.15s;flex-shrink:0;
+}
+.detail-close:hover{background:var(--bg3);color:var(--text)}
+.detail-body{padding:1.2rem 1.4rem 1.4rem}
+.detail-body h3{font-size:0.92rem;font-weight:700;margin:1rem 0 0.4rem;color:var(--text)}
+.detail-body h3:first-child{margin-top:0}
+.detail-body p{font-size:0.9rem;color:var(--text2);margin-bottom:0.6rem;line-height:1.65}
+.detail-body code{
+  font-family:'DM Mono',monospace;font-size:0.78rem;
+  background:var(--bg2);padding:1px 6px;border-radius:4px;
+}
+.detail-body .code-block{
+  background:var(--bg2);border-radius:var(--radius);
+  padding:0.8rem 1rem;margin:0.5rem 0 0.8rem;
+  font-family:'DM Mono',monospace;font-size:0.75rem;
+  line-height:1.7;overflow-x:auto;color:var(--text2);
+  border:0.5px solid var(--border);
+}
+.detail-body ul{margin:0.3rem 0 0.6rem 1.2rem;font-size:0.9rem;color:var(--text2)}
+.detail-body ul li{margin-bottom:0.35rem;line-height:1.55}
+.detail-body .tip{
+  background:var(--amber-light);border-radius:var(--radius);
+  padding:0.7rem 0.9rem;margin:0.6rem 0;font-size:0.86rem;
+  border-left:3px solid var(--amber);color:var(--text2);line-height:1.55;
+}
+
+/* Color themes for layers */
+.l-purple{background:var(--purple-light)}
+.l-purple .layer-header{background:var(--purple-light)}
+.l-purple .layer-icon{background:var(--purple);color:#fff}
+.l-purple .card{background:rgba(255,255,255,0.5)}
+@media(prefers-color-scheme:dark){.l-purple .card{background:rgba(255,255,255,0.06)}}
+
+.l-teal{background:var(--teal-light)}
+.l-teal .layer-header{background:var(--teal-light)}
+.l-teal .layer-icon{background:var(--teal);color:#fff}
+.l-teal .card{background:rgba(255,255,255,0.5)}
+@media(prefers-color-scheme:dark){.l-teal .card{background:rgba(255,255,255,0.06)}}
+
+.l-coral{background:var(--coral-light)}
+.l-coral .layer-header{background:var(--coral-light)}
+.l-coral .layer-icon{background:var(--coral);color:#fff}
+.l-coral .card{background:rgba(255,255,255,0.5)}
+@media(prefers-color-scheme:dark){.l-coral .card{background:rgba(255,255,255,0.06)}}
+
+.l-blue{background:var(--blue-light)}
+.l-blue .layer-header{background:var(--blue-light)}
+.l-blue .layer-icon{background:var(--blue);color:#fff}
+.l-blue .flow-step{background:rgba(255,255,255,0.5)}
+.l-blue .output-bar{background:var(--amber-light)}
+@media(prefers-color-scheme:dark){
+  .l-blue .flow-step{background:rgba(255,255,255,0.06)}
+  .l-blue .output-bar{background:var(--amber-light)}
+}
+
+.l-amber{background:var(--amber-light)}
+.l-amber .layer-header{background:var(--amber-light)}
+.l-amber .layer-icon{background:var(--amber);color:#fff}
+.l-amber .card{background:rgba(255,255,255,0.5)}
+@media(prefers-color-scheme:dark){.l-amber .card{background:rgba(255,255,255,0.06)}}
+
+.l-blue-alt{background:var(--blue-light)}
+.l-blue-alt .layer-header{background:var(--blue-light)}
+.l-blue-alt .layer-icon{background:var(--blue);color:#fff}
+.l-blue-alt .flow-step{background:rgba(255,255,255,0.5)}
+@media(prefers-color-scheme:dark){.l-blue-alt .flow-step{background:rgba(255,255,255,0.06)}}
+
+.g-gray{background:var(--bg2)}
+.g-gray .git-icon{background:var(--gray-dark);color:#fff}
+@media(prefers-color-scheme:dark){.g-gray .git-icon{background:var(--gray-mid);color:#18181a}}
+
+.dt-purple{background:var(--purple);color:#fff}
+.dt-teal{background:var(--teal);color:#fff}
+.dt-coral{background:var(--coral);color:#fff}
+.dt-blue{background:var(--blue);color:#fff}
+.dt-amber{background:var(--amber);color:#fff}
+.dt-gray{background:var(--gray-dark);color:#fff}
+@media(prefers-color-scheme:dark){.dt-gray{background:var(--gray-mid);color:#18181a}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- Header -->
+<div class="header">
+  <h1>Osobní operační systém — architektura</h1>
+</div>
+
+<!-- Layer 1: Ústava -->
+<div class="layer l-purple">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+    <div><div class="layer-title">Ústava systému</div><div class="layer-desc">Nejvyšší autorita — pravidla, která platí vždy, bez výjimek</div></div>
+  </div>
+  <div class="cards cards-4">
+    <div class="card" onclick="showDetail('laws')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Zákony systému</div>
+      <div class="card-sub">7 nepřeložitelných pravidel</div>
+    </div>
+    <div class="card" onclick="showDetail('process')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Procesní rámec</div>
+      <div class="card-sub">Standardizovaný postup práce</div>
+    </div>
+    <div class="card" onclick="showDetail('escalation')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Eskalační protokol</div>
+      <div class="card-sub">Kdy se ptát, kdy jednat</div>
+    </div>
+    <div class="card" onclick="showDetail('security-levels')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Bezpečnostní úrovně</div>
+      <div class="card-sub">Klasifikace a přístup k datům</div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 2: Systémové jádro -->
+<div class="layer l-teal">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
+    <div><div class="layer-title">Systémové jádro</div><div class="layer-desc">Konfigurace, konvence a šablony — DNA systému</div></div>
+  </div>
+  <div class="cards cards-4">
+    <div class="card" onclick="showDetail('config')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Konfigurace</div>
+      <div class="card-sub">Globální nastavení a parametry</div>
+    </div>
+    <div class="card" onclick="showDetail('conventions')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Konvence & workflow</div>
+      <div class="card-sub">Pravidla pojmenování, postupy</div>
+    </div>
+    <div class="card" onclick="showDetail('templates')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Šablony</div>
+      <div class="card-sub">Startovní body pro nové projekty</div>
+    </div>
+    <div class="card" onclick="showDetail('voice')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Identita & hlas</div>
+      <div class="card-sub">Tonalita a styl komunikace</div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 3: Agentní tým — hierarchický strom -->
+<div class="layer l-coral">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+    <div><div class="layer-title">Agentní tým — hierarchie</div><div class="layer-desc">Orchestrátor řídí, supervizor dohlíží, specialisté vykonávají</div></div>
+  </div>
+  <div class="agent-tree">
+    <div class="agent-tree-top">
+      <!-- Orchestrátor -->
+      <div class="agent-node agent-orchestrator" onclick="showDetail('agent-orch')">
+        <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+        <div class="card-label">Orchestrátor</div>
+        <div class="card-sub">Řízení, strategie, konzistence</div>
+      </div>
+      <div class="tree-connector"></div>
+      <!-- Supervizor -->
+      <div class="agent-node agent-supervisor" onclick="showDetail('agent-super')">
+        <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+        <div class="card-label">Supervizor</div>
+        <div class="card-sub">Dohled, zdraví, vynucování pravidel</div>
+      </div>
+      <div class="tree-connector"></div>
+    </div>
+    <!-- Větev ke specialistům -->
+    <div class="tree-branch" style="--branch-half-width:380px">
+      <div class="tree-branch-connectors">
+        <div class="tree-leaf-col">
+          <div class="tree-leaf-line"></div>
+          <div class="agent-node agent-leaf" onclick="showDetail('agent-email')">
+            <div class="card-label">Email</div>
+            <div class="card-sub">Komunikace</div>
+          </div>
+        </div>
+        <div class="tree-leaf-col">
+          <div class="tree-leaf-line"></div>
+          <div class="agent-node agent-leaf" onclick="showDetail('agent-ppc')">
+            <div class="card-label">Reklama</div>
+            <div class="card-sub">Kampaně</div>
+          </div>
+        </div>
+        <div class="tree-leaf-col">
+          <div class="tree-leaf-line"></div>
+          <div class="agent-node agent-leaf" onclick="showDetail('agent-social')">
+            <div class="card-label">Sociální sítě</div>
+            <div class="card-sub">Obsah</div>
+          </div>
+        </div>
+        <div class="tree-leaf-col">
+          <div class="tree-leaf-line"></div>
+          <div class="agent-node agent-leaf" onclick="showDetail('agent-migrate')">
+            <div class="card-label">Migrace</div>
+            <div class="card-sub">Přesun dat</div>
+          </div>
+        </div>
+        <div class="tree-leaf-col">
+          <div class="tree-leaf-line"></div>
+          <div class="agent-node agent-leaf" onclick="showDetail('agent-audit')">
+            <div class="card-label">Audit</div>
+            <div class="card-sub">Kontrola</div>
+          </div>
+        </div>
+        <div class="tree-leaf-col">
+          <div class="tree-leaf-line"></div>
+          <div class="agent-node agent-leaf" onclick="showDetail('agent-analytics')">
+            <div class="card-label">Analýza</div>
+            <div class="card-sub">Data</div>
+          </div>
+        </div>
+        <div class="tree-leaf-col">
+          <div class="tree-leaf-line"></div>
+          <div class="agent-node agent-leaf" onclick="showDetail('agent-purchase')">
+            <div class="card-label">Nákup</div>
+            <div class="card-sub">Objednávky</div>
+          </div>
+        </div>
+        <div class="tree-leaf-col">
+          <div class="tree-leaf-line"></div>
+          <div class="agent-node agent-leaf" onclick="showDetail('agent-uiux')">
+            <div class="card-label">Rozhraní</div>
+            <div class="card-sub">Design</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 4: Automatizace & bezpečnost -->
+<div class="layer l-blue">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+    <div><div class="layer-title">Automatizace & bezpečnost</div><div class="layer-desc">Denní cyklus — synchronizace, kontroly, audity, zálohy</div></div>
+  </div>
+  <div class="flow">
+    <div class="flow-step" onclick="showDetail('auto-sync')">
+      <div class="step-num">01</div>
+      <div class="step-title">Synchronizace</div>
+      <div class="step-sub">Ranní a večerní sync</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('auto-health')">
+      <div class="step-num">02</div>
+      <div class="step-title">Zdravotní kontroly</div>
+      <div class="step-sub">Stav služeb a dat</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('auto-audit')">
+      <div class="step-num">03</div>
+      <div class="step-title">Bezp. audity</div>
+      <div class="step-sub">Týdenní revize</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('auto-backup')">
+      <div class="step-num">04</div>
+      <div class="step-title">Zálohy</div>
+      <div class="step-sub">Vícevrstvé šifrování</div>
+    </div>
+  </div>
+  <div class="output-bar" onclick="showDetail('auto-output')">
+    <div class="out-icon"><svg viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10z"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg></div>
+    <div>
+      <div class="out-label">9 plánovaných úloh, 3 vrstvy šifrování, automatizované notifikace</div>
+      <div class="out-sub">Systém běží autonomně — zasahuje se jen při anomálii</div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 5: Znalostní báze -->
+<div class="layer l-amber">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 7h6"/><path d="M8 11h8"/></svg></div>
+    <div><div class="layer-title">Znalostní báze</div><div class="layer-desc">Kumulativní učení — každá chyba posiluje systém</div></div>
+  </div>
+  <div class="cards cards-5">
+    <div class="card" onclick="showDetail('kb-project')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Projektový kontext</div>
+      <div class="card-sub">Stav a historie</div>
+    </div>
+    <div class="card" onclick="showDetail('kb-migration')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Migrační vzory</div>
+      <div class="card-sub">Osvědčené postupy</div>
+    </div>
+    <div class="card" onclick="showDetail('kb-security')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Bezpečnostní operace</div>
+      <div class="card-sub">Protokoly a reakce</div>
+    </div>
+    <div class="card" onclick="showDetail('kb-agents')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Poučení agentů</div>
+      <div class="card-sub">Chyba se nesmí opakovat</div>
+    </div>
+    <div class="card" onclick="showDetail('kb-design')">
+      <div class="card-arrow"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+      <div class="card-label">Design systém</div>
+      <div class="card-sub">Vizuální jazyk</div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 6: Pracovní prostory -->
+<div class="layer l-blue-alt">
+  <div class="layer-header">
+    <div class="layer-icon"><svg viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg></div>
+    <div><div class="layer-title">Pracovní prostory</div><div class="layer-desc">Izolovaná prostředí pro různé typy práce</div></div>
+  </div>
+  <div class="flow">
+    <div class="flow-step" onclick="showDetail('ws-clients')">
+      <div class="step-num">11</div>
+      <div class="step-title">Klienti</div>
+      <div class="step-sub">Aktivní projekty</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('ws-workshop')">
+      <div class="step-title">Dílna</div>
+      <div class="step-sub">Nápady, prototypy</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('ws-collab')">
+      <div class="step-title">Spolupráce</div>
+      <div class="step-sub">Partnerství</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('ws-learn')">
+      <div class="step-title">Vzdělávání</div>
+      <div class="step-sub">Kurzy, výzkum</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('ws-archive')">
+      <div class="step-title">Archiv</div>
+      <div class="step-sub">Dokončené</div>
+    </div>
+    <div class="flow-arrow"><svg viewBox="0 0 16 16" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
+    <div class="flow-step" onclick="showDetail('ws-shared')">
+      <div class="step-title">Sdílené</div>
+      <div class="step-sub">Společné zdroje</div>
+    </div>
+  </div>
+</div>
+
+<!-- Connector -->
+<div class="connector"><svg viewBox="0 0 20 20"><path d="M10 2 L10 14 L6 10 M10 14 L14 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+
+<!-- Layer 7: Verzování & session management -->
+<div class="git-layer g-gray" onclick="showDetail('versioning')">
+  <div class="git-icon"><svg viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg></div>
+  <div>
+    <div style="font-weight:700;font-size:1rem">Verzování & session management</div>
+    <div style="font-size:0.84rem;color:var(--text2)">Větvící model, izolované kopie, kronika 74+ sessions, session uzávěrka</div>
+  </div>
+  <div style="margin-left:auto"><svg viewBox="0 0 16 16" style="width:12px;height:12px;stroke:var(--text3);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 12L12 4M12 4H6M12 4v6"/></svg></div>
+</div>
+
+</div><!-- /container -->
+
+<!-- Detail overlay -->
+<div class="detail-overlay" id="detailOverlay" onclick="if(event.target===this)closeDetail()">
+  <div class="detail-panel" id="detailPanel"></div>
+</div>
+
+<script>
+const svgIcons = {
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
+  users: '<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  shieldcheck: '<svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 7h6"/><path d="M8 11h8"/></svg>',
+  layout: '<svg viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>',
+  git: '<svg viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M22 12A10 10 0 1 1 12 2a10 10 0 0 1 10 10z"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></svg>',
+  lightbulb: '<svg viewBox="0 0 24 24" style="width:16px;height:16px;display:inline-block;vertical-align:-2px;margin-right:4px;stroke:var(--amber);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>'
+};
+const details = {
+  /* === Vrstva 1: Ústava === */
+  'laws': {
+    icon: svgIcons.shield, iconClass: 'dt-purple',
+    title: 'Zákony systému',
+    sub: 'Ústava — 7 nepřeložitelných pravidel',
+    body: `
+      <h3>Základní zákony</h3>
+      <ul>
+        <li><strong>Absolutní autorita uživatele</strong> — uživatel je jediný rozhodce, systém navrhuje, uživatel schvaluje</li>
+        <li><strong>Ochrana tajemství</strong> — žádná data nesmí opustit systém bez explicitního souhlasu</li>
+        <li><strong>Povinné specifikace</strong> — každá práce začíná jasným zadáním, ne domněnkami</li>
+        <li><strong>STOP mechanismus</strong> — uživatel může kdykoliv zastavit jakýkoliv proces jedním slovem</li>
+        <li><strong>Transparentnost</strong> — systém vždy vysvětlí, proč něco dělá a jaké zdroje používá</li>
+        <li><strong>Verifikovatelnost</strong> — každý výstup musí být dokazatelně správný, ne jen tvrzení</li>
+        <li><strong>Zpětná vazba</strong> — chyba se nesmí opakovat, každá korekce se stává novým pravidlem</li>
+      </ul>
+      <div class="tip">${svgIcons.lightbulb} Zákony platí absolutně — žádný agent, žádná automatizace je nemůže obejít.</div>
+    `
+  },
+  'process': {
+    icon: svgIcons.shield, iconClass: 'dt-purple',
+    title: 'Procesní rámec',
+    sub: 'Ústava — standardizovaný postup práce',
+    body: `
+      <h3>Strukturovaný přístup ke každé úloze</h3>
+      <p>Každá úloha prochází definovaným procesem: analýza → plánování → realizace → verifikace. Žádný krok nelze přeskočit.</p>
+      <h3>Klíčové principy</h3>
+      <ul>
+        <li><strong>Analýza před akcí</strong> — pochop, co se požaduje, než začneš dělat</li>
+        <li><strong>Plánování složitých úkolů</strong> — 3+ kroky = strukturovaný plán před realizací</li>
+        <li><strong>Iterativní zpřesňování</strong> — plán se může měnit, ale vždy existuje aktuální verze</li>
+        <li><strong>Review gates</strong> — klíčové body, kde uživatel schvaluje další postup</li>
+      </ul>
+      <div class="code-block">Analýza → Plán → Realizace → Verifikace → Uzávěrka
+     ↑                                              |
+     └──────── korekce ←────────────────────────────┘</div>
+    `
+  },
+  'escalation': {
+    icon: svgIcons.shield, iconClass: 'dt-purple',
+    title: 'Eskalační protokol',
+    sub: 'Ústava — rozhodovací pravidla',
+    body: `
+      <h3>Kdy jednat autonomně, kdy se ptát</h3>
+      <p>Systém má jasně definované hranice autonomie. Rutinní úlohy zvládá sám, ale strategická rozhodnutí vždy eskaluje.</p>
+      <h3>Úrovně</h3>
+      <ul>
+        <li><strong>Autonomní</strong> — rutinní operace, synchronizace, kontroly, formátování</li>
+        <li><strong>Informační</strong> — provede a reportuje: drobné opravy, aktualizace</li>
+        <li><strong>Konzultační</strong> — navrhne a čeká na souhlas: změny architektury, nové postupy</li>
+        <li><strong>Eskalační</strong> — bezpodmínečně čeká: finanční rozhodnutí, přístup k datům, externí komunikace</li>
+      </ul>
+      <div class="tip">${svgIcons.lightbulb} V případě pochybností systém vždy eskaluje — raději se ptá zbytečně než udělá něco neschváleného.</div>
+    `
+  },
+  'security-levels': {
+    icon: svgIcons.shield, iconClass: 'dt-purple',
+    title: 'Bezpečnostní úrovně',
+    sub: 'Ústava — klasifikace dat a přístupu',
+    body: `
+      <h3>Trojúrovňová klasifikace</h3>
+      <ul>
+        <li><strong>Veřejné</strong> — publikovaný obsah, veřejně dostupné informace</li>
+        <li><strong>Interní</strong> — pracovní dokumenty, plány, analýzy — nepublikovat bez souhlasu</li>
+        <li><strong>Tajné</strong> — přístupové údaje, smlouvy, finanční data — maximální ochrana</li>
+      </ul>
+      <h3>Pravidla přístupu</h3>
+      <ul>
+        <li>Každý agent má přístup jen k datům své úrovně a níže</li>
+        <li>Eskalace je jediný způsob, jak získat přístup k vyšší úrovni</li>
+        <li>Audit log zaznamenává každý přístup k tajným datům</li>
+      </ul>
+    `
+  },
+
+  /* === Vrstva 2: Systémové jádro === */
+  'config': {
+    icon: svgIcons.gear, iconClass: 'dt-teal',
+    title: 'Konfigurace systému',
+    sub: 'Systémové jádro — globální nastavení',
+    body: `
+      <h3>Centralizovaná konfigurace</h3>
+      <p>Všechna nastavení systému na jednom místě. Změna konfigurace se okamžitě propaguje do všech agentů a automatizací.</p>
+      <h3>Co konfigurace řídí</h3>
+      <ul>
+        <li>Připojení k externím službám (databáze, úložiště, plánovač úloh)</li>
+        <li>Bezpečnostní parametry (šifrovací klíče, přístupové úrovně)</li>
+        <li>Časové zóny, jazykové předvolby, formátování</li>
+        <li>Limity pro automatizace (maximální počet paralelních úloh)</li>
+      </ul>
+    `
+  },
+  'conventions': {
+    icon: svgIcons.gear, iconClass: 'dt-teal',
+    title: 'Konvence & workflow',
+    sub: 'Systémové jádro — pravidla konzistence',
+    body: `
+      <h3>Standardy pro celý systém</h3>
+      <p>Jednotné konvence zajišťují, že všechny výstupy vypadají a fungují stejně — bez ohledu na to, který agent je vytvořil.</p>
+      <h3>Oblasti</h3>
+      <ul>
+        <li><strong>Pojmenování</strong> — soubory, složky, proměnné mají jasný formát</li>
+        <li><strong>Workflow</strong> — standardní kroky pro typické úlohy (nová stránka, kampaň, report)</li>
+        <li><strong>Verzování</strong> — jak se označují verze, co jde do commitu</li>
+        <li><strong>Komunikace</strong> — formát zpráv, notifikací, reportů</li>
+      </ul>
+    `
+  },
+  'templates': {
+    icon: svgIcons.gear, iconClass: 'dt-teal',
+    title: 'Šablony',
+    sub: 'Systémové jádro — startovní body',
+    body: `
+      <h3>Šablony pro nové projekty</h3>
+      <p>Každý nový projekt startuje z předpřipravené šablony, která už obsahuje strukturu, konvence a základní konfiguraci.</p>
+      <h3>Dostupné šablony</h3>
+      <ul>
+        <li>Klientský projekt (kompletní struktura složek, konfigurace, šablony dokumentů)</li>
+        <li>Interní projekt (jednodušší, pro experimentování a prototypování)</li>
+        <li>Migrační plán (kroky, checklisty, rollback procedury)</li>
+        <li>Analýza / report (struktura dat, vizualizace, závěry)</li>
+      </ul>
+    `
+  },
+  'voice': {
+    icon: svgIcons.gear, iconClass: 'dt-teal',
+    title: 'Identita & hlas',
+    sub: 'Systémové jádro — tonalita komunikace',
+    body: `
+      <h3>Jak systém komunikuje</h3>
+      <p>Definovaný komunikační styl zajišťuje konzistentní tón napříč všemi výstupy — emaily, reporty, prezentace.</p>
+      <h3>Principy</h3>
+      <ul>
+        <li><strong>Stručnost</strong> — jasně a přímo, žádné zbytečné fráze</li>
+        <li><strong>Profesionalita</strong> — věcný tón, fakta nad emocemi</li>
+        <li><strong>Přizpůsobivost</strong> — jiná tonalita pro klienta, jiná pro interní komunikaci</li>
+        <li><strong>Konzistence</strong> — stejný hlas v emailu, reportu i prezentaci</li>
+      </ul>
+    `
+  },
+
+  /* === Vrstva 3: Agentní tým === */
+  'agent-orch': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Orchestrátor',
+    sub: 'Agentní tým — nejvyšší úroveň řízení',
+    body: `
+      <h3>Role</h3>
+      <p>Orchestrátor je "mozek" systému. Přijímá úlohy od uživatele, dekompozuje je na podúkoly a deleguje je správným specialistům.</p>
+      <h3>Pravomoci</h3>
+      <ul>
+        <li>Rozhoduje, který agent dostane úlohu</li>
+        <li>Hlídá konzistenci výstupů napříč agenty</li>
+        <li>Spouští paralelní agenty pro složité úlohy</li>
+        <li>Syntetizuje dílčí výstupy do celku</li>
+        <li>Eskaluje na uživatele podle protokolu</li>
+      </ul>
+      <h3>Závislosti</h3>
+      <ul>
+        <li>Čte ústavní pravidla před každým rozhodnutím</li>
+        <li>Spolupracuje se supervizorem na kontrole kvality</li>
+      </ul>
+    `
+  },
+  'agent-super': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Supervizor',
+    sub: 'Agentní tým — dohled a kvalita',
+    body: `
+      <h3>Role</h3>
+      <p>Supervizor dohlíží na práci specialistů, kontroluje dodržování konvencí a vynucuje pravidla z ústavy.</p>
+      <h3>Pravomoci</h3>
+      <ul>
+        <li>Kontroluje výstupy agentů před odesláním uživateli</li>
+        <li>Spouští zdravotní kontroly systému</li>
+        <li>Vynucuje bezpečnostní pravidla</li>
+        <li>Zaznamenává poučení z chyb do znalostní báze</li>
+      </ul>
+    `
+  },
+  'agent-email': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Specialista: Email',
+    sub: 'Agentní tým — komunikační agent',
+    body: `
+      <h3>Zodpovědnosti</h3>
+      <ul>
+        <li>Třídění a prioritizace příchozí pošty</li>
+        <li>Příprava konceptů odpovědí ke schválení</li>
+        <li>Sledování komunikačních vláken a deadline</li>
+        <li>Extrakce úloh z emailů do projektového systému</li>
+      </ul>
+    `
+  },
+  'agent-ppc': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Specialista: Reklama',
+    sub: 'Agentní tým — kampaňový agent',
+    body: `
+      <h3>Zodpovědnosti</h3>
+      <ul>
+        <li>Správa a optimalizace reklamních kampaní</li>
+        <li>Analýza výkonu a návrh úprav rozpočtu</li>
+        <li>Generování reportů pro klienty</li>
+        <li>Testování nových kreativ a cílových skupin</li>
+      </ul>
+    `
+  },
+  'agent-social': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Specialista: Sociální sítě',
+    sub: 'Agentní tým — obsahový agent',
+    body: `
+      <h3>Zodpovědnosti</h3>
+      <ul>
+        <li>Plánování a tvorba obsahu pro sociální platformy</li>
+        <li>Správa publikačního kalendáře</li>
+        <li>Analýza engagementu a dosahu</li>
+        <li>Návrh obsahové strategie</li>
+      </ul>
+    `
+  },
+  'agent-migrate': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Specialista: Migrace',
+    sub: 'Agentní tým — datový agent',
+    body: `
+      <h3>Zodpovědnosti</h3>
+      <ul>
+        <li>Plánování a provádění migrace dat a služeb</li>
+        <li>Tvorba migračních plánů s rollback procedurami</li>
+        <li>Testování integrity dat po migraci</li>
+        <li>Dokumentace migračních vzorů pro znalostní bázi</li>
+      </ul>
+    `
+  },
+  'agent-audit': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Specialista: Audit',
+    sub: 'Agentní tým — kontrolní agent',
+    body: `
+      <h3>Zodpovědnosti</h3>
+      <ul>
+        <li>Pravidelné audity bezpečnosti a kvality</li>
+        <li>Kontrola dodržování konvencí a standardů</li>
+        <li>Identifikace rizik a návrh nápravných opatření</li>
+        <li>Generování auditních reportů</li>
+      </ul>
+    `
+  },
+  'agent-analytics': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Specialista: Analýza',
+    sub: 'Agentní tým — analytický agent',
+    body: `
+      <h3>Zodpovědnosti</h3>
+      <ul>
+        <li>Sběr a zpracování dat z různých zdrojů</li>
+        <li>Tvorba analytických reportů a vizualizací</li>
+        <li>Identifikace trendů a anomálií</li>
+        <li>Podklady pro strategická rozhodnutí</li>
+      </ul>
+    `
+  },
+  'agent-purchase': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Specialista: Nákup',
+    sub: 'Agentní tým — objednávkový agent',
+    body: `
+      <h3>Zodpovědnosti</h3>
+      <ul>
+        <li>Automatizace pravidelných objednávek</li>
+        <li>Porovnávání cen a dodavatelů</li>
+        <li>Sledování stavu dodávek</li>
+        <li>Správa předplatných služeb a licencí</li>
+      </ul>
+    `
+  },
+  'agent-uiux': {
+    icon: svgIcons.users, iconClass: 'dt-coral',
+    title: 'Specialista: Rozhraní',
+    sub: 'Agentní tým — designový agent',
+    body: `
+      <h3>Zodpovědnosti</h3>
+      <ul>
+        <li>Návrh uživatelských rozhraní a interakcí</li>
+        <li>Tvorba wireframů a prototypů</li>
+        <li>Konzistence s design systémem</li>
+        <li>Testování použitelnosti a přístupnosti</li>
+      </ul>
+    `
+  },
+
+  /* === Vrstva 4: Automatizace === */
+  'auto-sync': {
+    icon: svgIcons.shieldcheck, iconClass: 'dt-blue',
+    title: 'Denní synchronizace',
+    sub: 'Automatizace — krok 01',
+    body: `
+      <h3>Ranní a večerní cyklus</h3>
+      <p>Systém každé ráno stáhne aktuální data ze všech připojených zdrojů a každý večer synchronizuje změny zpět.</p>
+      <h3>Co se synchronizuje</h3>
+      <ul>
+        <li>Stavy projektů a úloh</li>
+        <li>Nové zprávy a notifikace</li>
+        <li>Změny v dokumentech a datových zdrojích</li>
+        <li>Aktualizace kalendáře a termínů</li>
+      </ul>
+    `
+  },
+  'auto-health': {
+    icon: svgIcons.shieldcheck, iconClass: 'dt-blue',
+    title: 'Zdravotní kontroly',
+    sub: 'Automatizace — krok 02',
+    body: `
+      <h3>Kontrola stavu systému</h3>
+      <p>Automatické kontroly ověřují, že všechny služby běží, data jsou konzistentní a žádné limity nebyly překročeny.</p>
+      <h3>Kontrolované oblasti</h3>
+      <ul>
+        <li>Dostupnost připojených služeb</li>
+        <li>Integrita dat a záloh</li>
+        <li>Využití úložného prostoru a kreditních limitů</li>
+        <li>Stav bezpečnostních certifikátů</li>
+      </ul>
+    `
+  },
+  'auto-audit': {
+    icon: svgIcons.shieldcheck, iconClass: 'dt-blue',
+    title: 'Bezpečnostní audity',
+    sub: 'Automatizace — krok 03',
+    body: `
+      <h3>Týdenní bezpečnostní revize</h3>
+      <p>Jednou týdně systém provede kompletní bezpečnostní audit — kontrola přístupu, šifrování, audit logů.</p>
+      <h3>Co audit kontroluje</h3>
+      <ul>
+        <li>Přístupová práva a jejich změny</li>
+        <li>Stav šifrování dat v klidu i při přenosu</li>
+        <li>Neobvyklé vzory v audit logu</li>
+        <li>Soulad s bezpečnostními politikami</li>
+      </ul>
+    `
+  },
+  'auto-backup': {
+    icon: svgIcons.shieldcheck, iconClass: 'dt-blue',
+    title: 'Zálohovací řetězec',
+    sub: 'Automatizace — krok 04',
+    body: `
+      <h3>Trojí vrstva šifrování</h3>
+      <p>Data jsou chráněna třemi nezávislými vrstvami — i kdyby jedna selhala, zbylé dvě stále chrání.</p>
+      <h3>Vrstvy</h3>
+      <ul>
+        <li><strong>Vrstva 1:</strong> Šifrování disku — všechna data na lokálním úložišti</li>
+        <li><strong>Vrstva 2:</strong> Šifrování souborů — jednotlivé soubory před odesláním</li>
+        <li><strong>Vrstva 3:</strong> Vzdálené úložiště — geograficky oddělená záloha</li>
+      </ul>
+      <div class="code-block">Lokální data
+  → šifrování disku
+    → šifrování souborů
+      → přenos do vzdáleného úložiště
+        → verifikace integrity</div>
+    `
+  },
+  'auto-output': {
+    icon: svgIcons.play, iconClass: 'dt-amber',
+    title: 'Automatizační výstup',
+    sub: 'Souhrn autonomních operací',
+    body: `
+      <h3>Systém běží na pozadí</h3>
+      <p>9 plánovaných úloh pokrývá celý denní cyklus — od ranního syncu po večerní zálohy. Uživatel zasahuje jen při anomálii.</p>
+      <h3>Statistiky</h3>
+      <ul>
+        <li><strong>9 plánovaných úloh</strong> — denní, týdenní a měsíční</li>
+        <li><strong>3 vrstvy šifrování</strong> — disk, soubor, vzdálená záloha</li>
+        <li><strong>Automatické notifikace</strong> — jen při problémech, ne při úspěšném běhu</li>
+      </ul>
+      <div class="tip">${svgIcons.lightbulb} Princip "nic se nestalo = všechno funguje". Notifikace přichází jen když je třeba zasáhnout.</div>
+    `
+  },
+
+  /* === Vrstva 5: Znalostní báze === */
+  'kb-project': {
+    icon: svgIcons.book, iconClass: 'dt-amber',
+    title: 'Projektový kontext',
+    sub: 'Znalostní báze — stav a historie',
+    body: `
+      <h3>Živé znalosti o projektech</h3>
+      <p>Každý projekt má svůj kontext — historii rozhodnutí, aktuální stav, klíčové kontakty a závislosti. Agenti čerpají z tohoto kontextu při každé úloze.</p>
+      <ul>
+        <li>Historie rozhodnutí a jejich důvody</li>
+        <li>Aktuální stav a prioritní úlohy</li>
+        <li>Závislosti mezi projekty</li>
+        <li>Kumulativní poučení specifická pro projekt</li>
+      </ul>
+    `
+  },
+  'kb-migration': {
+    icon: svgIcons.book, iconClass: 'dt-amber',
+    title: 'Migrační vzory',
+    sub: 'Znalostní báze — osvědčené postupy',
+    body: `
+      <h3>Ověřené migrační patterny</h3>
+      <p>Každá migrace obohacuje knihovnu vzorů. Příští migrace je rychlejší, protože systém už ví, co funguje a co ne.</p>
+      <ul>
+        <li>Šablony migračních plánů s rollback procedurami</li>
+        <li>Znalosti o kompatibilitě služeb</li>
+        <li>Časové odhady na základě předchozích migrací</li>
+        <li>Lekce z neúspěšných pokusů</li>
+      </ul>
+    `
+  },
+  'kb-security': {
+    icon: svgIcons.book, iconClass: 'dt-amber',
+    title: 'Bezpečnostní operace',
+    sub: 'Znalostní báze — protokoly a reakce',
+    body: `
+      <h3>Bezpečnostní knowledge base</h3>
+      <p>Záznamy o bezpečnostních incidentech, osvědčené reakce a postupy pro předcházení problémům.</p>
+      <ul>
+        <li>Incidenty a jejich řešení</li>
+        <li>Postupy pro různé typy hrozeb</li>
+        <li>Checklisty pro bezpečnostní audit</li>
+        <li>Aktualizované bezpečnostní politiky</li>
+      </ul>
+    `
+  },
+  'kb-agents': {
+    icon: svgIcons.book, iconClass: 'dt-amber',
+    title: 'Poučení agentů',
+    sub: 'Znalostní báze — učení z chyb',
+    body: `
+      <h3>Mechanismus učení</h3>
+      <p>Každá chyba agenta se stává novým pravidlem. Systém je navržený tak, aby se stejná chyba nikdy neopakovala.</p>
+      <h3>Proces</h3>
+      <div class="code-block">1. Agent udělá chybu
+2. Uživatel opraví a vysvětlí proč
+3. Systém vytvoří nové pravidlo
+4. Pravidlo se uloží do znalostní báze
+5. Všichni agenti pravidlo čtou
+6. Chyba se neopakuje</div>
+      <div class="tip">${svgIcons.lightbulb} Toto je klíčový diferenciátor — systém se doslova učí z každé interakce a postupně se zlepšuje.</div>
+    `
+  },
+  'kb-design': {
+    icon: svgIcons.book, iconClass: 'dt-amber',
+    title: 'Design systém',
+    sub: 'Znalostní báze — vizuální jazyk',
+    body: `
+      <h3>Jednotný vizuální jazyk</h3>
+      <p>Všechny výstupy systému používají stejný design systém — barvy, typografie, komponenty, rozvržení.</p>
+      <ul>
+        <li>Barevná paleta a její použití</li>
+        <li>Typografické stupně a předvolby</li>
+        <li>Komponenty pro reporty a prezentace</li>
+        <li>Šablony pro různé typy výstupů</li>
+      </ul>
+    `
+  },
+
+  /* === Vrstva 6: Pracovní prostory === */
+  'ws-clients': {
+    icon: svgIcons.layout, iconClass: 'dt-blue',
+    title: 'Prostor: Klienti',
+    sub: 'Pracovní prostory — aktivní projekty',
+    body: `
+      <h3>11 aktivních klientských projektů</h3>
+      <p>Každý klient má izolovaný pracovní prostor s vlastní konfigurací, znalostmi a historií. Žádná data se nemíchají.</p>
+      <ul>
+        <li>Izolovaná složka s kompletní strukturou</li>
+        <li>Vlastní konfigurace a přístupové úrovně</li>
+        <li>Specifické konvence a šablony</li>
+        <li>Nezávislá znalostní báze</li>
+      </ul>
+    `
+  },
+  'ws-workshop': {
+    icon: svgIcons.layout, iconClass: 'dt-blue',
+    title: 'Prostor: Dílna',
+    sub: 'Pracovní prostory — nápady a prototypy',
+    body: `
+      <h3>Místo pro experimentování</h3>
+      <p>Dílna je prostor pro nové nápady, prototypy a experimenty. Nízká bariéra pro vstup, vysoká tolerance k chybám.</p>
+      <ul>
+        <li>Rychlé prototypy bez formálního procesu</li>
+        <li>Testování nových nástrojů a postupů</li>
+        <li>Inkubace nápadů před přesunem do klientského prostoru</li>
+      </ul>
+    `
+  },
+  'ws-collab': {
+    icon: svgIcons.layout, iconClass: 'dt-blue',
+    title: 'Prostor: Spolupráce',
+    sub: 'Pracovní prostory — partnerství',
+    body: `
+      <h3>Sdílené prostory pro spolupráci</h3>
+      <p>Prostor pro projekty s externími partnery — sdílené dokumenty, společné úkoly, kontrolovaný přístup.</p>
+      <ul>
+        <li>Definované přístupové úrovně pro partnery</li>
+        <li>Sdílená projektová dokumentace</li>
+        <li>Společné workflow a komunikační kanály</li>
+      </ul>
+    `
+  },
+  'ws-learn': {
+    icon: svgIcons.layout, iconClass: 'dt-blue',
+    title: 'Prostor: Vzdělávání',
+    sub: 'Pracovní prostory — kurzy a výzkum',
+    body: `
+      <h3>Kontinuální učení</h3>
+      <p>Prostor pro kurzy, výzkum a experimentování s novými technologiemi. Poznatky se přelévají do znalostní báze.</p>
+      <ul>
+        <li>Poznámky z kurzů a konferencí</li>
+        <li>Výzkumné projekty a experimenty</li>
+        <li>Benchmarky a srovnání</li>
+      </ul>
+    `
+  },
+  'ws-archive': {
+    icon: svgIcons.layout, iconClass: 'dt-blue',
+    title: 'Prostor: Archiv',
+    sub: 'Pracovní prostory — dokončené projekty',
+    body: `
+      <h3>Dokončeno, ale ne zapomenuto</h3>
+      <p>Dokončené projekty se přesouvají do archivu — data zůstávají přístupná, ale nevyžadují aktivní správu.</p>
+      <ul>
+        <li>Kompletní historie projektu</li>
+        <li>Exportovaná data a výstupy</li>
+        <li>Poučení uložená ve znalostní bázi</li>
+      </ul>
+    `
+  },
+  'ws-shared': {
+    icon: svgIcons.layout, iconClass: 'dt-blue',
+    title: 'Prostor: Sdílené zdroje',
+    sub: 'Pracovní prostory — společné',
+    body: `
+      <h3>Zdroje používané napříč projekty</h3>
+      <p>Centralizované úložiště pro šablony, design systém, společné knihovny a sdílené konfigurace.</p>
+      <ul>
+        <li>Šablony dokumentů a reportů</li>
+        <li>Design systém a komponenty</li>
+        <li>Sdílené konfigurační soubory</li>
+        <li>Společné nástroje a skripty</li>
+      </ul>
+    `
+  },
+
+  /* === Vrstva 7: Verzování === */
+  'versioning': {
+    icon: svgIcons.git, iconClass: 'dt-gray',
+    title: 'Verzování & session management',
+    sub: 'Páteř systému — sledování evoluce',
+    body: `
+      <h3>Větvící model</h3>
+      <p>Každý větší úkol nebo experiment běží ve vlastní větvi. Izolované pracovní kopie zabraňují kolizím při paralelní práci.</p>
+      <h3>Session management</h3>
+      <ul>
+        <li><strong>74+ sessions</strong> — kompletní kronika všech interakcí se systémem</li>
+        <li><strong>Session uzávěrka</strong> — na konci každé session se uloží stav, poučení a další kroky</li>
+        <li><strong>Izolované kopie</strong> — paralelní práce bez vzájemného ovlivňování</li>
+      </ul>
+      <h3>Self-improvement cyklus</h3>
+      <div class="code-block">1. Neočekávaný výsledek nebo chyba
+2. Uživatel opraví a vysvětlí proč
+3. Systém vytvoří nové pravidlo
+4. Commit do repozitáře
+5. Pravidlo se načte v dalších sessions
+6. Systém je lepší — cyklus pokračuje</div>
+      <div class="tip">${svgIcons.lightbulb} Verzování není jen technika — je to mechanismus institucionální paměti. Systém si pamatuje všechno.</div>
+    `
+  }
+};
+
+function showDetail(id) {
+  const d = details[id];
+  if (!d) return;
+  const panel = document.getElementById('detailPanel');
+  panel.innerHTML = `
+    <div class="detail-top">
+      <div class="dt-icon ${d.iconClass}">${d.icon}</div>
+      <div>
+        <div class="dt-title">${d.title}</div>
+        <div class="dt-sub">${d.sub}</div>
+      </div>
+      <button class="detail-close" onclick="closeDetail()" aria-label="Zavřít">&times;</button>
+    </div>
+    <div class="detail-body">${d.body}</div>
+  `;
+  document.getElementById('detailOverlay').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDetail() {
+  document.getElementById('detailOverlay').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+</script>
+</body>
+</html>
